@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "title": {
+    "zh": "工作区 Markdown 编辑器",
+    "en": "Workspace Markdown Editor"
+  },
+  "description": {
+    "zh": "在 DSH 右侧边栏中编辑工作区 Markdown 的插件索引。",
+    "en": "Plugin index for the workspace Markdown editor in the DSH right sidebar."
+  },
+  "plugins": [
+    {
+      "name": "@liuyaozhimali-tech/dsh-markdown-editor",
+      "title": {
+        "zh": "工作区 Markdown 编辑器",
+        "en": "Workspace Markdown Editor"
+      },
+      "description": {
+        "zh": "在 DSH 右侧边栏中可视化编辑工作区 Markdown。默认富文本，支持 Markdown 快捷输入、文档大纲、文件导航、文件管理和版本冲突保护。",
+        "en": "Edit workspace Markdown in the DSH right sidebar: rich text by default, Markdown shorthand, document outline, file navigator, file management, and version-conflict protection."
+      },
+      "icon": "plugin-index-icon.svg",
+      "author": "liuyaozhimali-tech",
+      "homepage": "https://github.com/liuyaozhimali-tech/dsh-markdown-editor#readme",
+      "repository": {
+        "url": "https://github.com/liuyaozhimali-tech/dsh-markdown-editor"
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "publishTimestamp": 1798191687,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/liuyaozhimali-tech/dsh-markdown-editor",
+            "commit": "c42cdf049c9e5a6e2cde6962933f3df585cba039"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ]
+    }
+  ]
+}
