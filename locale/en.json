@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace Markdown editor",
+    "description": "In the right sidebar, open a workspace file tree and click any .md or .markdown file to edit it. Choose edit-preview, source, preview, or rich-text views: source mode edits Markdown with a live preview, while rich text converts typed Markdown shorthand. Right-click folders or files for create, rename, move, and confirmed delete actions, or drag them onto another folder. The host checks file versions before saving."
+  }
+}

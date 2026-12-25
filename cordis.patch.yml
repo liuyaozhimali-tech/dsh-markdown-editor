@@ -1,0 +1,3 @@
+- insert:
+    - id: workspace-markdown
+      name: '@liuyaozhimali-tech/dsh-markdown-editor'
