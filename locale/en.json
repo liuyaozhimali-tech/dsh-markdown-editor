@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Workspace Markdown editor",
-    "description": "In the right sidebar, open a workspace file tree and click any .md or .markdown file to edit it. Choose edit-preview, source, preview, or rich-text views: source mode edits Markdown with a live preview, while rich text converts typed Markdown shorthand. Right-click folders or files for create, rename, move, and confirmed delete actions, or drag them onto another folder. The host checks file versions before saving."
+    "description": "Edit workspace Markdown in the DSH right sidebar: rich text by default, with edit-preview, source, and preview views, Markdown shorthand, document outline, file navigator, list editing, and task support. Create, rename, move, and delete files and folders from the tree, with version-conflict and unsaved-change protection."
   }
 }

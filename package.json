@@ -2,9 +2,16 @@
   "name": "@liuyaozhimali-tech/dsh-markdown-editor",
   "version": "1.0.0",
   "description": "Visually edit workspace Markdown files in the right sidebar, and create, rename, move, or delete workspace files and folders from context menus or drag-and-drop.",
-  "private": true,
+  "private": false,
   "type": "module",
   "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "markdown",
+    "editor",
+    "workspace"
+  ],
   "homepage": "https://github.com/liuyaozhimali-tech/dsh-markdown-editor#readme",
   "bugs": {
     "url": "https://github.com/liuyaozhimali-tech/dsh-markdown-editor/issues"
@@ -12,6 +19,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/liuyaozhimali-tech/dsh-markdown-editor.git"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "engines": {
     "dsh": "^0.3.0-rc.4"

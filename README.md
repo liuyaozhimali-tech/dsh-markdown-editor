@@ -39,6 +39,14 @@ git clone https://github.com/liuyaozhimali-tech/dsh-markdown-editor.git
 
 安装后，在右侧边栏打开 **工作区文件**（`+` → “工作区文件”，或运行 `workspace.files` 命令），点击任意 `.md` / `.markdown` 文件即可开始编辑。
 
+### 从「发现」安装
+
+本仓库提供 DSH 插件索引：
+
+<https://liuyaozhimali-tech.github.io/dsh-markdown-editor/plugin-index.json>
+
+在 DSH 的**插件**页开启实验性插件 **自定义插件索引**，然后到 **发现 → 添加索引源** 粘贴上面的 URL，搜索“工作区 Markdown 编辑器”即可安装。
+
 > 需要重新构建或运行测试时，请使用 Node 24+ 和本机 Chrome。见下文 [开发](#开发) 与 [测试](#测试)。
 
 ## 使用
