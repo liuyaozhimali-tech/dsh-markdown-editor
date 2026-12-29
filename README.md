@@ -29,7 +29,7 @@
 
 ## 快速开始
 
-要求：**DSH 0.3.0-rc.4 及以上**。
+要求：**DSH 0.4.0-rc.1 及以上**。
 
 ```bash
 git clone https://github.com/liuyaozhimali-tech/dsh-markdown-editor.git
@@ -134,12 +134,12 @@ Markdown 编辑器标题栏右侧有 DSH 内置的 **文件导航** 按钮（文
 | `src/shortcuts.js` | 源码与 contenteditable 的 Markdown 快捷输入规则 |
 | `src/markdown.js` | Markdown ↔ 富文本往返、净化与字符级 diff 回写 |
 | `src/styles.js` | 只使用 DSH 主题 token 的界面样式 |
-| `tests/` | 43 项自动化测试 |
+| `tests/` | 44 项自动化测试 |
 | `build.mjs` | 用 esbuild 生成 `client.js` |
 
 ```bash
 npm install
-npm test             # 43 项测试
+npm test             # 44 项测试
 node build.mjs       # 重新生成 client.js
 npm run screenshots  # 重新生成 README 截图
 ```
@@ -150,7 +150,7 @@ npm run screenshots  # 重新生成 README 截图
 
 ## 测试
 
-`npm test` 一次跑完 43 项测试：
+`npm test` 一次跑完 44 项测试：
 
 - `host.test.mjs`：读写/版本冲突、文件与文件夹的新建/重命名/移动/删除、路径越界与符号链接拒绝。
 - `markdown.test.mjs`：Markdown 渲染与保存、松散/普通任务列表、列表符号保留、零宽字符清理、diff 回写。

@@ -55,6 +55,17 @@ function checkName(name) {
   return true
 }
 
+/** Return the local directories this Session is allowed to edit. */
+function localRootDirs(scope) {
+  const dirs = []
+  for (const binding of Array.isArray(scope?.roots) ? scope.roots : []) {
+    if (binding?.host?.kind === 'local' && typeof binding.rootDir === 'string' && binding.rootDir !== '') {
+      dirs.push(binding.rootDir)
+    }
+  }
+  return [...new Set(dirs)]
+}
+
 /** Plain Host object backing the workspaceMarkdownEditor Remote namespace. */
 class WorkspaceMarkdownApi {
   constructor(ctx) {
@@ -76,12 +87,17 @@ class WorkspaceMarkdownApi {
     if (scope === undefined) {
       throw fail('workspace-md/no-workspace', 'This Session has no workspace.', { sessionId })
     }
-    const root = await this.ctx.fs.resolve(scope.workspaceRoot, { signal })
-    const target = await this.ctx.fs.resolve(path, { cwd: scope.workspaceRoot, signal })
-    if (!this.ctx.fs.contains(root, target)) {
+    const rootDirs = localRootDirs(scope)
+    if (rootDirs.length === 0) {
+      throw fail('workspace-md/no-workspace', 'This Session has no local workspace.', { sessionId })
+    }
+    const roots = await Promise.all(rootDirs.map(rootDir => this.ctx.fs.resolve(rootDir, { signal })))
+    const target = await this.ctx.fs.resolve(path, { cwd: rootDirs[0], signal })
+    const root = roots.find(candidate => this.ctx.fs.contains(candidate, target))
+    if (root === undefined) {
       throw fail('workspace-md/outside-workspace', 'That path is outside this workspace.', { path })
     }
-    return { scope, root, target }
+    return { scope, root, roots, target }
   }
 
   /**
@@ -132,7 +148,7 @@ class WorkspaceMarkdownApi {
       if (Buffer.byteLength(content, 'utf8') > MAX_MARKDOWN_BYTES) {
         throw fail('workspace-md/too-large', `Markdown files larger than ${MAX_MARKDOWN_BYTES} bytes are not saved here.`, { path })
       }
-      const { scope, target } = await this.locate(sessionId, path, signal)
+      const { root, target } = await this.locate(sessionId, path, signal)
       if (!/\.(md|markdown)$/iu.test(this.ctx.fs.processPath(target))) {
         throw fail('workspace-md/not-markdown', 'Only .md and .markdown files open in the visual editor.', { path })
       }
@@ -155,7 +171,7 @@ class WorkspaceMarkdownApi {
           content,
           { kind: 'replaceIfVersion', version: expectedVersion },
           signal,
-          { mode: 'workspace-write', workspaceRoot: scope.workspaceRoot, sessionId },
+          { mode: 'workspace-write', workspaceRoot: this.ctx.fs.processPath(root), sessionId },
         )
         return { version: outcome.version }
       } catch (error) {
@@ -207,7 +223,7 @@ class WorkspaceMarkdownApi {
         parent: parentHostPath,
         root: this.ctx.fs.processPath(root),
         sessionId,
-        workspaceRoot: scope.workspaceRoot,
+        workspaceRoot: this.ctx.fs.processPath(root),
       }
     })
   }
@@ -225,7 +241,11 @@ class WorkspaceMarkdownApi {
       if (scope === undefined) {
         throw fail('workspace-md/no-workspace', 'This Session has no workspace.', { sessionId })
       }
-      return { root: scope.workspaceRoot, sessionId }
+      const rootDirs = localRootDirs(scope)
+      if (rootDirs.length === 0) {
+        throw fail('workspace-md/no-workspace', 'This Session has no local workspace.', { sessionId })
+      }
+      return { root: rootDirs[0], roots: rootDirs, sessionId }
     })
   }
 
@@ -239,10 +259,10 @@ class WorkspaceMarkdownApi {
     if (info.type !== 'directory') {
       throw fail('workspace-md/not-directory', 'That path is not a folder.', { path })
     }
-    if (located.target.targetKey === located.root.targetKey) {
+    if (located.roots.some(root => root.targetKey === located.target.targetKey)) {
       throw fail('workspace-md/protected-root', 'The workspace root cannot be changed here.', { path })
     }
-    const link = await this.ctx.fs.lstat(path, { cwd: located.scope.workspaceRoot }, signal)
+    const link = await this.ctx.fs.lstat(path, { cwd: this.ctx.fs.processPath(located.root) }, signal)
     if (link !== undefined && link.type === 'symlink') {
       throw fail('workspace-md/symlink', 'Symbolic links are not moved, renamed, or deleted here.', { path })
     }
@@ -259,7 +279,7 @@ class WorkspaceMarkdownApi {
     if (info.type !== 'file') {
       throw fail('workspace-md/not-file', 'That path is not a regular file.', { path })
     }
-    const link = await this.ctx.fs.lstat(path, { cwd: located.scope.workspaceRoot }, signal)
+    const link = await this.ctx.fs.lstat(path, { cwd: this.ctx.fs.processPath(located.root) }, signal)
     if (link !== undefined && link.type === 'symlink') {
       throw fail('workspace-md/symlink', 'Symbolic links are not moved, renamed, or deleted here.', { path })
     }
@@ -337,7 +357,7 @@ class WorkspaceMarkdownApi {
         name,
         parent: parentHostPath,
         root: this.ctx.fs.processPath(root),
-        workspaceRoot: scope.workspaceRoot,
+        workspaceRoot: this.ctx.fs.processPath(root),
       }
     })
   }
@@ -385,7 +405,7 @@ class WorkspaceMarkdownApi {
         name,
         parent: parentHostPath,
         root: this.ctx.fs.processPath(root),
-        workspaceRoot: scope.workspaceRoot,
+        workspaceRoot: this.ctx.fs.processPath(root),
       }
     })
   }
@@ -437,7 +457,7 @@ class WorkspaceMarkdownApi {
         name,
         parent: parentHostPath,
         root: this.ctx.fs.processPath(root),
-        workspaceRoot: scope.workspaceRoot,
+        workspaceRoot: this.ctx.fs.processPath(root),
       }
     })
   }

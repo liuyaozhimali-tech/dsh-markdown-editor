@@ -1,6 +1,6 @@
 {
   "name": "@liuyaozhimali-tech/dsh-markdown-editor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Visually edit workspace Markdown files in the right sidebar, and create, rename, move, or delete workspace files and folders from context menus or drag-and-drop.",
   "private": false,
   "type": "module",
@@ -24,7 +24,7 @@
     "access": "public"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "scripts": {
     "test": "node --test --test-concurrency=1 tests/host.test.mjs tests/markdown.test.mjs tests/shortcuts.test.mjs tests/editor.e2e.test.mjs",

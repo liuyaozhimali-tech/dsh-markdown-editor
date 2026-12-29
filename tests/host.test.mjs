@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 let currentWorkspace = ''
+let currentRoots = null
 let api
 const temporaryRoots = []
 
@@ -61,7 +62,11 @@ function makeFs() {
 const ctx = {
   effect: effect => effect(),
   fs: makeFs(),
-  workspaceFiles: { scopeOf: async sessionId => sessionId === 's1' ? { sessionId, workspaceRoot: currentWorkspace } : undefined },
+  workspaceFiles: {
+    scopeOf: async sessionId => sessionId === 's1'
+      ? { sessionId, roots: currentRoots ?? [{ host: { kind: 'local' }, rootDir: currentWorkspace }] }
+      : undefined,
+  },
   provide: (_serviceKey, service) => {
     api = service
     return () => {}
@@ -79,6 +84,7 @@ async function workspace(files = {}) {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), 'workspace-md-test-'))
   temporaryRoots.push(root)
   currentWorkspace = root
+  currentRoots = null
   for (const [relative, spec] of Object.entries(files)) {
     const absolute = path.join(root, relative)
     await fsp.mkdir(path.dirname(absolute), { recursive: true })
@@ -100,6 +106,29 @@ test('workspaceInfo returns the Session workspace', async () => {
   assert.equal(result.value.sessionId, 's1')
   assert.equal(codeOf(await api.workspaceInfo('unknown')), 'workspace-md/no-workspace')
   assert.equal(codeOf(await api.workspaceInfo('')), 'workspace-md/bad-request')
+})
+
+test('workspaceFileScope roots govern containment and ignore remote-only roots', async () => {
+  const root = await workspace({ 'note.md': '# root\n' })
+  const extra = await fsp.mkdtemp(path.join(os.tmpdir(), 'workspace-md-extra-'))
+  temporaryRoots.push(extra)
+  await fsp.writeFile(path.join(extra, 'extra.md'), '# extra\n')
+  currentRoots = [
+    { host: { kind: 'local' }, rootDir: root },
+    { host: { kind: 'local' }, rootDir: extra },
+  ]
+
+  const info = await api.workspaceInfo('s1')
+  assert.deepEqual(info.value.roots, [root, extra])
+  const loaded = await api.readMarkdown('s1', path.join(extra, 'extra.md'))
+  assert.equal(loaded.ok, true)
+  assert.equal(loaded.value.text, '# extra\n')
+  assert.equal(loaded.value.root, extra)
+
+  currentRoots = [{ host: { kind: 'exec-host', id: 'ssh:example' }, rootDir: '/remote' }]
+  const remoteOnly = await api.workspaceInfo('s1')
+  assert.equal(remoteOnly.ok, false)
+  assert.equal(codeOf(remoteOnly), 'workspace-md/no-workspace')
 })
 
 test('readMarkdown reads Markdown with an opaque version and rejects other paths', async () => {

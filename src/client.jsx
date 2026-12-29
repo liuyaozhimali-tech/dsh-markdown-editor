@@ -2319,6 +2319,7 @@ export function apply(ctx) {
     target: 'directory',
     order: 20,
     resolve: async (target, signal) => {
+      if (typeof target.hostId === 'string' && target.hostId !== '') return []
       const path = trimDirectoryPath(target.path)
       let isRoot = false
       try {
@@ -2372,6 +2373,7 @@ export function apply(ctx) {
     target: 'file',
     order: 20,
     resolve: (target) => {
+      if (typeof target.hostId === 'string' && target.hostId !== '') return []
       const path = trimDirectoryPath(target.path)
       const name = path.split(/[\\/]/u).pop() ?? path
       const openFromMenu = (request) => () => {
