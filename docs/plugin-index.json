@@ -27,6 +27,18 @@
       },
       "versions": [
         {
+          "version": "1.0.1",
+          "publishTimestamp": 1798505906,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/liuyaozhimali-tech/dsh-markdown-editor",
+            "commit": "2ed114dc553c419d17660325f71c5659b6cb0025"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        },
+        {
           "version": "1.0.0",
           "publishTimestamp": 1798191687,
           "source": {
