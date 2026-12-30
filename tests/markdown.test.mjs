@@ -77,6 +77,11 @@ test('editorHtmlToMarkdown strips zero-width caret separators', () => {
   )
 })
 
+test('editorHtmlToMarkdown restores a task separator that Chrome converted to NBSP', () => {
+  const source = '<ul><li class="wm-task-item"><input type="checkbox">\u00a0前缀已有文字</li></ul>'
+  assert.equal(editorHtmlToMarkdown(source), '- [ ] 前缀已有文字')
+})
+
 test('rebaseMarkdownEdit applies only the changed span to the original formatting', () => {
   const source = '* 项目一\n* 项目二\n    - 子项\n'
   const base = '- 项目一\n- 项目二\n  - 子项\n'

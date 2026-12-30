@@ -1,6 +1,6 @@
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
-import { launchBrowser, openEditor, saveNow, switchView } from './helpers/browser-editor.mjs'
+import { launchBrowser, openEditor, pressInto, saveNow, switchView } from './helpers/browser-editor.mjs'
 
 const browser = await launchBrowser()
 after(() => browser.close())
@@ -270,6 +270,23 @@ test('rich mode handles a continuous heading/task/task/heading sequence', async 
     await page.keyboard.type('sf')
     const saved = await saveNow(page)
     assert.equal(saved, '# 1\n\n## 2\n\n- [ ] x\n- [ ] x2\n\n## 3\n\nsf\n')
+  } finally {
+    await page.close()
+  }
+})
+
+test('task shorthand at the start of an existing rich-text line converts the whole line', async () => {
+  const page = await openEditor(browser, { initial: '已有文字\n' })
+  try {
+    await page.waitForSelector('[data-wm-editor]')
+    await pressInto(page, '[data-wm-editor]', '已有文字', 0, '[] ')
+    const checkbox = page.locator('[data-wm-editor] input[type="checkbox"]')
+    assert.equal(await checkbox.count(), 1)
+    assert.equal(await checkbox.isChecked(), false)
+    assert.equal((await page.locator('[data-wm-editor] li.wm-task-item').textContent()).trim(), '已有文字')
+
+    await page.keyboard.type('前缀')
+    assert.equal(await saveNow(page), '- [ ] 前缀已有文字\n')
   } finally {
     await page.close()
   }

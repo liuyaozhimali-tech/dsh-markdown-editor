@@ -30,6 +30,9 @@ test('source task shorthand recognizes [] / [ ] / [x] and skips code fences', ()
   assert.deepEqual(applyMarkdownSourceTaskShortcut('hello\n[] ', 9), {
     value: 'hello\n- [ ] ', caret: 12,
   })
+  assert.deepEqual(applyMarkdownSourceTaskShortcut('[] 已有文字', 3), {
+    value: '- [ ] 已有文字', caret: 6,
+  })
   assert.equal(applyMarkdownSourceTaskShortcut('```\n[] ', 8), null)
   assert.equal(applyMarkdownSourceTaskShortcut('[]x', 3), null)
 })
@@ -78,6 +81,26 @@ test('contenteditable block shorthands convert headings, quotes, lists, and task
   root = at('<p>[] </p>', '[] ')
   assert.equal(applyMarkdownInputShortcut(root), true)
   assert.equal(root.querySelector('li.wm-task-item input[type="checkbox"]') !== null, true)
+})
+
+test('task shorthand at the start of a non-empty line keeps the text and caret', () => {
+  let root = at('<p>[] 已有文字</p>', '[] 已有文字', 3)
+  assert.equal(applyMarkdownInputShortcut(root), true)
+  let item = root.querySelector('li.wm-task-item')
+  assert.equal(item?.querySelector('input[type="checkbox"]') !== null, true)
+  assert.equal(text(item).trim(), '已有文字')
+  let range = window.getSelection().getRangeAt(0)
+  assert.equal(range.startContainer.nodeValue, '已有文字')
+  assert.equal(range.startOffset, 0)
+
+  root = at('<ul><li>[] 已有文字</li></ul>', '[] 已有文字', 3)
+  assert.equal(applyMarkdownInputShortcut(root), true)
+  item = root.querySelector('li.wm-task-item')
+  assert.equal(item?.querySelector('input[type="checkbox"]') !== null, true)
+  assert.equal(text(item).trim(), '已有文字')
+  range = window.getSelection().getRangeAt(0)
+  assert.equal(range.startContainer.nodeValue, '已有文字')
+  assert.equal(range.startOffset, 0)
 })
 
 test('contenteditable fence and horizontal-rule Enter shorthands', () => {

@@ -77,6 +77,45 @@ function removePrefix(block, range) {
   prefix.deleteContents()
 }
 
+/** Mark the caret boundary so a task conversion can restore it after moving nodes. */
+function markCaretPosition(range) {
+  const marker = document.createTextNode('\u200b')
+  const insertion = range.cloneRange()
+  insertion.collapse(true)
+  insertion.insertNode(marker)
+  return marker
+}
+
+function removePrefixBeforeMarker(block, marker) {
+  const prefix = document.createRange()
+  prefix.setStart(block, 0)
+  prefix.setEnd(marker, 0)
+  prefix.deleteContents()
+}
+
+function restoreCaretBeforeMarker(marker) {
+  const parent = marker.parentNode
+  if (parent === null) {
+    marker.remove()
+    return
+  }
+  const index = Array.prototype.indexOf.call(parent.childNodes, marker)
+  const next = marker.nextSibling
+  marker.remove()
+  const selection = window.getSelection()
+  if (selection === null) return
+  const range = document.createRange()
+  if (next !== null && next.nodeType === Node.TEXT_NODE) range.setStart(next, 0)
+  else if (next !== null && next.nodeType === Node.ELEMENT_NODE) {
+    const text = document.createTreeWalker(next, NodeFilter.SHOW_TEXT).nextNode()
+    if (text === null) range.setStart(parent, index)
+    else range.setStart(text, 0)
+  } else range.setStart(parent, index)
+  range.collapse(true)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
 function stripPlaceholderBreaks(block) {
   for (const br of [...block.querySelectorAll('br')]) br.remove()
 }
@@ -123,7 +162,7 @@ function replaceWithList(block, ordered, startNumber) {
   return list
 }
 
-function replaceWithTask(block, checked) {
+function replaceWithTask(block, checked, preserveCaret = false) {
   const list = document.createElement('ul')
   const item = document.createElement('li')
   item.className = 'wm-task-item'
@@ -136,7 +175,7 @@ function replaceWithTask(block, checked) {
   item.insertBefore(document.createTextNode(' '), checkbox.nextSibling)
   list.appendChild(item)
   block.replaceWith(list)
-  seedEditable(item)
+  if (!preserveCaret) seedEditable(item)
   return list
 }
 
@@ -167,7 +206,7 @@ function canApplyBlockShortcut(root, block, node) {
 function applyBlockShortcut(root, block, range) {
   if (!canApplyBlockShortcut(root, block, range.startContainer)) return false
   const before = textBefore(block, range).replace(/\u200b/gu, '')
-  if (textAfter(block, range).replace(/\u200b/gu, '').trim() !== '') return false
+  const trailing = textAfter(block, range).replace(/\u200b/gu, '')
 
   const task = /^(?:[-*+] )?\[([ xX]?)\][ \u00a0]$/.exec(before)
   const heading = /^(#{1,6})[ \u00a0]$/.exec(before)
@@ -177,16 +216,26 @@ function applyBlockShortcut(root, block, range) {
   const fence = /^```([A-Za-z0-9_+-]*)[\s\u00a0]$/.exec(before)
 
   if (fence !== null) {
+    if (trailing.trim() !== '') return false
     stripPlaceholderBreaks(block)
     replaceWithFence(block, fence[1])
     return true
   }
-  if (task !== null || heading !== null || quote !== null || unordered !== null || ordered !== null) {
+  if (task !== null) {
+    const marker = trailing.trim() === '' ? null : markCaretPosition(range)
+    if (marker !== null) removePrefixBeforeMarker(block, marker)
+    else removePrefix(block, range)
+    stripPlaceholderBreaks(block)
+    replaceWithTask(block, task[1].toLowerCase() === 'x', marker !== null)
+    if (marker !== null) restoreCaretBeforeMarker(marker)
+    return true
+  }
+  if (trailing.trim() !== '') return false
+  if (heading !== null || quote !== null || unordered !== null || ordered !== null) {
     removePrefix(block, range)
     stripPlaceholderBreaks(block)
     if (heading !== null) replaceBlock(block, `h${heading[1].length}`)
     else if (quote !== null) replaceBlock(block, 'blockquote')
-    else if (task !== null) replaceWithTask(block, task[1].toLowerCase() === 'x')
     else if (unordered !== null) replaceWithList(block, false, 1)
     else if (ordered !== null) replaceWithList(block, true, Number(ordered[1]))
     return true
@@ -205,7 +254,7 @@ function taskCheckboxOf(li) {
   return null
 }
 
-function convertListItemToTask(li, checked) {
+function convertListItemToTask(li, checked, preserveCaret = false) {
   let checkbox = taskCheckboxOf(li)
   if (checkbox === null) {
     checkbox = document.createElement('input')
@@ -216,14 +265,15 @@ function convertListItemToTask(li, checked) {
   checkbox.checked = checked
   checkbox.toggleAttribute('checked', checked)
   li.classList.add('wm-task-item')
-  seedEditable(li)
+  if (!preserveCaret) seedEditable(li)
   return true
 }
 
 function applyListItemShortcut(root, li, range) {
-  if (textAfter(li, range).replace(/\u200b/gu, '').trim() !== '') return false
+  const trailing = textAfter(li, range).replace(/\u200b/gu, '')
   let before = textBefore(li, range).replace(/\u200b/gu, '')
-  if (taskCheckboxOf(li) !== null) before = before.replace(/^[ \u00a0]+/u, '')
+  const alreadyTask = taskCheckboxOf(li) !== null
+  if (alreadyTask) before = before.replace(/^[ \u00a0]+/u, '')
   const task = /^(?:[-*+] )?\[([ xX]?)\][ \u00a0]$/u.exec(before)
   const heading = /^(#{1,6})[ \u00a0]$/u.exec(before)
   const quote = /^>[ \u00a0]$/u.exec(before)
@@ -231,10 +281,16 @@ function applyListItemShortcut(root, li, range) {
   const ordered = /^(\d+)[.)][ \u00a0]$/u.exec(before)
   const fence = /^```([A-Za-z0-9_+-]*)[\s\u00a0]$/u.exec(before)
   if (task !== null) {
-    removePrefix(li, range)
+    if (alreadyTask && trailing.trim() !== '') return false
+    const marker = trailing.trim() === '' ? null : markCaretPosition(range)
+    if (marker !== null) removePrefixBeforeMarker(li, marker)
+    else removePrefix(li, range)
     stripPlaceholderBreaks(li)
-    return convertListItemToTask(li, task[1].toLowerCase() === 'x')
+    const converted = convertListItemToTask(li, task[1].toLowerCase() === 'x', marker !== null)
+    if (marker !== null) restoreCaretBeforeMarker(marker)
+    return converted
   }
+  if (trailing.trim() !== '') return false
   if (heading !== null || quote !== null || fence !== null) {
     const startNode = range.startContainer
     const startOffset = range.startOffset

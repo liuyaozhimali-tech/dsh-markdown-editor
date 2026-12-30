@@ -279,6 +279,15 @@ function markdownConverter() {
 export function editorHtmlToMarkdown(html) {
   const template = document.createElement('template')
   template.innerHTML = String(html ?? '')
+  for (const checkbox of template.content.querySelectorAll('input[type="checkbox"]')) {
+    let next = checkbox.nextSibling
+    while (next !== null && next.nodeType === 3 && next.nodeValue === '') next = next.nextSibling
+    if (next !== null && next.nodeType === 3) {
+      // Chrome can turn the separator after a checkbox into an NBSP while
+      // the user edits the task text. GFM needs an ordinary space.
+      next.nodeValue = next.nodeValue.replace(/^[\u00a0 ]+/u, match => match.replace(/\u00a0/gu, ' '))
+    }
+  }
   // Rendered diagrams live inside the rich-text DOM for immediate feedback.
   // They are presentation only: never serialize their SVG or labels.
   for (const preview of template.content.querySelectorAll(`[${MERMAID_PREVIEW_ATTRIBUTE}]`)) {

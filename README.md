@@ -106,6 +106,7 @@ Mermaid 已随插件打包并懒加载，无需联网或额外安装。
 - Tab / Shift+Tab 调整列表层级，支持多行选择，光标保持原位。
 - 在列表行首按 Backspace，只去掉项目符号/编号或复选框，文字留在本行，不会跳到上一行。
 - 列表项里继续输入 `## ` 等标题语法，会把当前行转成标题并拆开列表。
+- 在已有文字的行首输入 `[] ` / `[ ] ` / `[x] `，整行会转为待办，原文字保留，光标停在原文字前。
 - 行首语法转换后使用文本光标，不会出现“中文输入法首字母残留”。
 
 ### 文档大纲
@@ -159,12 +160,12 @@ Markdown 编辑器标题栏右侧有 DSH 内置的 **文件导航** 按钮（文
 | `src/markdown.js` | Markdown ↔ 富文本往返、净化与字符级 diff 回写 |
 | `src/mermaid.js` | Mermaid 懒加载、主题选择、串行渲染与 SVG 缓存 |
 | `src/styles.js` | 只使用 DSH 主题 token 的界面样式 |
-| `tests/` | 49 项自动化测试 |
+| `tests/` | 52 项自动化测试 |
 | `build.mjs` | 用 esbuild 生成 `client.js` |
 
 ```bash
 npm install
-npm test             # 49 项测试
+npm test             # 52 项测试
 node build.mjs       # 重新生成 client.js
 npm run screenshots  # 重新生成 README 截图
 ```
@@ -175,12 +176,12 @@ npm run screenshots  # 重新生成 README 截图
 
 ## 测试
 
-`npm test` 一次跑完 49 项测试：
+`npm test` 一次跑完 52 项测试：
 
 - `host.test.mjs`：读写/版本冲突、文件与文件夹的新建/重命名/移动/删除、路径越界与符号链接拒绝。
-- `markdown.test.mjs`：Markdown 渲染与保存、Mermaid 预览节点清理、松散/普通任务列表、列表符号保留、零宽字符清理、diff 回写。
+- `markdown.test.mjs`：Markdown 渲染与保存、Mermaid 预览节点清理、待办分隔空格规范化、松散/普通任务列表、列表符号保留、零宽字符清理、diff 回写。
 - `shortcuts.test.mjs`：源码和富文本快捷规则、列表缩进、行首退格、待办换行、行内格式。
-- `editor.e2e.test.mjs`：真实 Chromium 中加载打包后的 `client.js`，覆盖默认富文本、视图切换、自动聚焦、高度自适应、连续输入、保存、文件导航器、大纲跳转，以及 Mermaid 渲染、错误恢复、保存隔离和宽幅甘特图横向滚动。
+- `editor.e2e.test.mjs`：真实 Chromium 中加载打包后的 `client.js`，覆盖默认富文本、视图切换、自动聚焦、高度自适应、连续输入、保存、文件导航器、大纲跳转、行首待办转换，以及 Mermaid 渲染、错误恢复、保存隔离和宽幅甘特图横向滚动。
 
 测试覆盖包括：**列表内标题/待办转换、Enter 同级续项、复选框保存、普通/编号列表、Markdown 往返、松散任务列表、版本冲突、路径安全** 等此前修过的问题。
 

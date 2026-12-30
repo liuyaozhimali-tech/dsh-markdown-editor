@@ -1,6 +1,6 @@
 {
   "name": "@liuyaozhimali-tech/dsh-markdown-editor",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Visually edit workspace Markdown files in the right sidebar, with Mermaid diagram previews, and create, rename, move, or delete workspace files and folders from context menus or drag-and-drop.",
   "private": false,
   "type": "module",
