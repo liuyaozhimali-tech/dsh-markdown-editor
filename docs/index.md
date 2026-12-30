@@ -12,4 +12,6 @@ DSH 插件索引文件：
 
 [查看索引 JSON](plugin-index.json) · [查看源码](https://github.com/liuyaozhimali-tech/dsh-markdown-editor)
 
+支持 Mermaid 图表预览。npm 包：<https://www.npmjs.com/package/@liuyaozhimali-tech/dsh-markdown-editor>
+
 ![富文本编辑与文档大纲](screenshots/rich-outline.png)

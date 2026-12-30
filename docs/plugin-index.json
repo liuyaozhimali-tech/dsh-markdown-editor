@@ -16,8 +16,8 @@
         "en": "Workspace Markdown Editor"
       },
       "description": {
-        "zh": "在 DSH 右侧边栏中可视化编辑工作区 Markdown。默认富文本，支持 Markdown 快捷输入、文档大纲、文件导航、文件管理和版本冲突保护。",
-        "en": "Edit workspace Markdown in the DSH right sidebar: rich text by default, Markdown shorthand, document outline, file navigator, file management, and version-conflict protection."
+        "zh": "在 DSH 右侧边栏中可视化编辑工作区 Markdown。默认富文本，支持 Mermaid 图表预览、Markdown 快捷输入、文档大纲、文件导航、文件管理和版本冲突保护。",
+        "en": "Edit workspace Markdown in the DSH right sidebar: rich text by default, with Mermaid diagram previews, Markdown shorthand, document outline, file navigator, file management, and version-conflict protection."
       },
       "icon": "plugin-index-icon.svg",
       "author": "liuyaozhimali-tech",
@@ -26,6 +26,18 @@
         "url": "https://github.com/liuyaozhimali-tech/dsh-markdown-editor"
       },
       "versions": [
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1798619901,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/liuyaozhimali-tech/dsh-markdown-editor",
+            "commit": "e06b4ebbaa1a38202fe9a661fcfe247da07b7fa9"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        },
         {
           "version": "1.0.1",
           "publishTimestamp": 1798505906,
