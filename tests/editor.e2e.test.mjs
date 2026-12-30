@@ -369,3 +369,135 @@ test('switching views focuses the editor; the source pane fills the bottom and g
     await page.close()
   }
 })
+
+const MERMAID_DOCUMENT = [
+  '# Mermaid',
+  '',
+  '```mermaid',
+  'flowchart LR',
+  '  A[Write] --> B[Preview]',
+  '  B --> C[Save]',
+  '```',
+  '',
+  'After the diagram.',
+  '',
+].join('\n')
+
+test('Mermaid renders in rich and preview views without entering saved Markdown', async () => {
+  const page = await openEditor(browser, { initial: MERMAID_DOCUMENT })
+  try {
+    const richDiagram = '[data-wm-editor] .wm-mermaid-preview[data-wm-mermaid-state="ready"] svg'
+    await page.waitForSelector(richDiagram, { timeout: 30000 })
+    assert.match(plain(await page.locator('[data-wm-editor] .wm-mermaid-preview svg').textContent()), /Preview/u)
+    assert.equal(await page.locator('[data-wm-editor] pre > code.language-mermaid').count(), 1)
+    assert.equal(await page.locator('[data-wm-editor] pre').isVisible(), true)
+    assert.equal(await page.locator('button[data-wm-save]').isDisabled(), true)
+
+    await switchView(page, '编辑+预览')
+    await page.waitForSelector('.wm-preview .wm-mermaid-preview[data-wm-mermaid-state="ready"] svg', { timeout: 30000 })
+    assert.equal(await page.locator('.wm-preview pre').isVisible(), false)
+    assert.match(plain(await page.locator('.wm-preview .wm-mermaid-preview svg').textContent()), /Preview/u)
+
+    await switchView(page, '编辑')
+    assert.equal(await page.locator('.wm-source').inputValue(), MERMAID_DOCUMENT)
+
+    await switchView(page, '预览')
+    await page.waitForSelector('.wm-preview .wm-mermaid-preview[data-wm-mermaid-state="ready"] svg', { timeout: 30000 })
+    assert.equal(await page.locator('.wm-preview pre').isVisible(), false)
+
+    await switchView(page, '富文本')
+    await page.waitForSelector(richDiagram, { timeout: 30000 })
+    await page.evaluate(() => {
+      const editor = document.querySelector('[data-wm-editor]')
+      const paragraph = [...editor.querySelectorAll('p')].find(node => node.textContent === 'After the diagram.')
+      paragraph.textContent = 'After the diagram, edited.'
+      paragraph.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const saved = await saveNow(page)
+    assert.equal(saved, MERMAID_DOCUMENT.replace('After the diagram.', 'After the diagram, edited.'))
+    assert.doesNotMatch(saved, /wm-mermaid|data-wm-mermaid|<svg/u)
+  } finally {
+    await page.close()
+  }
+})
+
+test('invalid Mermaid shows an error and recovers when the code is fixed', async () => {
+  const initial = '```mermaid\nflowchart LR\n  A --> \n```\n'
+  const page = await openEditor(browser, { initial })
+  try {
+    await page.waitForSelector('[data-wm-editor] .wm-mermaid-preview[data-wm-mermaid-state="error"]', { timeout: 30000 })
+    assert.equal(
+      await page.locator('[data-wm-editor] .wm-mermaid-error').textContent(),
+      'Mermaid 图表渲染失败，请检查语法。',
+    )
+    assert.equal(await page.locator('[data-wm-editor] pre').isVisible(), true)
+
+    await page.evaluate(() => {
+      const editor = document.querySelector('[data-wm-editor]')
+      const code = editor.querySelector('pre > code.language-mermaid')
+      code.textContent = 'flowchart LR\n  A --> B[Fixed]'
+      code.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '' }))
+    })
+    await page.waitForSelector('[data-wm-editor] .wm-mermaid-preview[data-wm-mermaid-state="ready"] svg', { timeout: 30000 })
+    assert.match(plain(await page.locator('[data-wm-editor] .wm-mermaid-preview svg').textContent()), /Fixed/u)
+    assert.equal(await saveNow(page), '```mermaid\nflowchart LR\n  A --> B[Fixed]\n```\n')
+  } finally {
+    await page.close()
+  }
+})
+
+test('a Mermaid diagram at the end leaves an editable area below it', async () => {
+  const initial = '```mermaid\nflowchart LR\n  A[Write] --> B[Preview]\n```\n'
+  const page = await openEditor(browser, { initial })
+  try {
+    await page.waitForSelector('[data-wm-editor] .wm-mermaid-preview[data-wm-mermaid-state="ready"] svg', { timeout: 30000 })
+    const box = await page.locator('[data-wm-editor]').boundingBox()
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 20)
+    await page.keyboard.type('After the diagram.')
+
+    assert.equal(
+      plain(await page.locator('[data-wm-editor] pre > code').textContent()).trimEnd(),
+      'flowchart LR\n  A[Write] --> B[Preview]',
+    )
+    assert.equal(await page.locator('[data-wm-editor] [data-wm-mermaid-spacer]').textContent(), 'After the diagram.')
+    assert.equal(await saveNow(page), `${initial}\nAfter the diagram.\n`)
+  } finally {
+    await page.close()
+  }
+})
+
+test('wide Gantt diagrams keep a readable width and scroll horizontally', async () => {
+  const initial = [
+    '```mermaid',
+    'gantt',
+    '    title Wide gantt',
+    '    dateFormat YYYY-MM-DD',
+    '    axisFormat %Y-%m',
+    '    section Plan',
+    '      2026 work :a1, 2026-12-01, 2026-12-31',
+    '      2027 work :a2, 2027-01-01, 2027-12-31',
+    '```',
+    '',
+  ].join('\n')
+  const page = await openEditor(browser, { initial })
+  try {
+    await page.waitForSelector('[data-wm-editor] .wm-mermaid-preview[data-wm-mermaid-state="ready"] svg[aria-roledescription="gantt"]', { timeout: 30000 })
+    const metrics = await page.locator('[data-wm-editor] .wm-mermaid-preview').evaluate(container => {
+      const svg = container.querySelector('svg')
+      const ticks = [...svg.querySelectorAll('.tick text')].map(text => text.getBoundingClientRect())
+      return {
+        svgWidth: svg.getBoundingClientRect().width,
+        clientWidth: container.clientWidth,
+        scrollWidth: container.scrollWidth,
+        tickCount: ticks.length,
+        tickOverlap: ticks.some((box, index) => index > 0 && box.left < ticks[index - 1].right),
+      }
+    })
+    assert.ok(metrics.svgWidth > metrics.clientWidth, JSON.stringify(metrics))
+    assert.ok(metrics.scrollWidth > metrics.clientWidth, JSON.stringify(metrics))
+    assert.ok(metrics.tickCount >= 6, JSON.stringify(metrics))
+    assert.equal(metrics.tickOverlap, false, JSON.stringify(metrics))
+  } finally {
+    await page.close()
+  }
+})

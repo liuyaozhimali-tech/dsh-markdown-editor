@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Workspace Markdown editor",
-    "description": "Edit workspace Markdown in the DSH right sidebar: rich text by default, with edit-preview, source, and preview views, Markdown shorthand, document outline, file navigator, list editing, and task support. Create, rename, move, and delete files and folders from the tree, with version-conflict and unsaved-change protection."
+    "description": "Edit workspace Markdown in the DSH right sidebar: rich text by default, with edit-preview, source, and preview views, Mermaid diagram previews, Markdown shorthand, document outline, file navigator, list editing, and task support. Create, rename, move, and delete files and folders from the tree, with version-conflict and unsaved-change protection."
   }
 }

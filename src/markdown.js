@@ -12,6 +12,7 @@ import TurndownService from 'turndown'
 import { gfm } from 'turndown-plugin-gfm'
 import DOMPurify from 'dompurify'
 import { diffChars } from 'diff'
+import { MERMAID_PREVIEW_ATTRIBUTE, MERMAID_SPACER_ATTRIBUTE } from './mermaid.js'
 
 const ALLOWED_TAGS = [
   'p', 'br', 'div',
@@ -276,7 +277,19 @@ function markdownConverter() {
  * cannot smuggle active content into the saved file.
  */
 export function editorHtmlToMarkdown(html) {
-  const clean = sanitizeFragment(String(html ?? '').replace(/\u200b/gu, ''))
+  const template = document.createElement('template')
+  template.innerHTML = String(html ?? '')
+  // Rendered diagrams live inside the rich-text DOM for immediate feedback.
+  // They are presentation only: never serialize their SVG or labels.
+  for (const preview of template.content.querySelectorAll(`[${MERMAID_PREVIEW_ATTRIBUTE}]`)) {
+    preview.remove()
+  }
+  for (const spacer of template.content.querySelectorAll(`[${MERMAID_SPACER_ATTRIBUTE}]`)) {
+    if (spacer.textContent.replace(/\u200b/gu, '').trim() === '' && spacer.querySelector('img,hr') === null) {
+      spacer.remove()
+    }
+  }
+  const clean = sanitizeFragment(template.innerHTML.replace(/\u200b/gu, ''))
   return markdownConverter().turndown(clean)
 }
 

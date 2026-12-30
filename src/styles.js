@@ -530,6 +530,46 @@ export const STYLES = String.raw`
   font-size: 12px;
   line-height: 1.55;
 }
+.wm-editor pre.wm-mermaid-source-hidden { display: none; }
+.wm-mermaid-preview {
+  margin: 0.35em 0 0.85em;
+  padding: 12px;
+  overflow-x: auto;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  cursor: default;
+  user-select: none;
+}
+.wm-preview .wm-mermaid-preview { margin-top: 0.8em; }
+.wm-mermaid-preview svg {
+  display: block;
+  max-width: 100% !important;
+  height: auto !important;
+  margin: 0 auto;
+}
+.wm-mermaid-preview svg[aria-roledescription="gantt"] {
+  max-width: none !important;
+  margin-left: 0;
+  margin-right: 0;
+}
+.wm-mermaid-preview[data-wm-mermaid-state="loading"] { text-align: left; }
+.wm-mermaid-preview[data-wm-mermaid-state="error"] {
+  border-color: var(--dsw-alias-state-error-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, var(--dsw-alias-bg-layer-1));
+  text-align: left;
+}
+.wm-mermaid-preview .wm-mermaid-error {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 1.5;
+}
 .wm-editor blockquote {
   margin: 0.75em 0;
   padding: 0.25em 0 0.25em 1em;

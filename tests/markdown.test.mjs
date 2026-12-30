@@ -105,3 +105,14 @@ test('round-trip is stable and retains a fenced code language', () => {
   assert.match(first, /```js\nconst x = 1\n```/u)
   assert.match(first, /\| A \| B \|/u)
 })
+
+test('editorHtmlToMarkdown strips rendered Mermaid previews before serializing', () => {
+  const source = '# 图\n\n```mermaid\ngraph TD\n  A[开始] --> B[结束]\n```\n'
+  const preview = '<div class="wm-mermaid-preview" data-wm-mermaid-preview="" data-wm-mermaid-state="ready" role="img" aria-label="Mermaid 图表"><svg><text>开始</text><text>结束</text></svg></div><p data-wm-mermaid-spacer=""><br></p>'
+  const withPreview = html(source).replace('</pre>', `</pre>${preview}`)
+
+  const serialized = editorHtmlToMarkdown(withPreview)
+  assert.equal(serialized, editorHtmlToMarkdown(html(source)))
+  assert.match(serialized, /```mermaid\ngraph TD\n  A\[开始\] --> B\[结束\]\n```/u)
+  assert.doesNotMatch(serialized, /wm-mermaid|<svg|开始<\/text>/u)
+})

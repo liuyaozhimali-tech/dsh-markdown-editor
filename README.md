@@ -6,12 +6,13 @@
 
 <p align="center">
   <strong>在 DeepSeek Harness 的右侧边栏里，舒服地写 Markdown。</strong><br />
-  富文本、源码、分屏预览、文档大纲与工作区文件管理，一站齐备。
+  富文本、源码、分屏预览、Mermaid 图表、文档大纲与工作区文件管理，一站齐备。
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT License" /></a>
   <a href="https://github.com/liuyaozhimali-tech/dsh-markdown-editor"><img src="https://img.shields.io/github/stars/liuyaozhimali-tech/dsh-markdown-editor?style=flat" alt="GitHub stars" /></a>
+  <a href="https://www.npmjs.com/package/@liuyaozhimali-tech/dsh-markdown-editor"><img src="https://img.shields.io/npm/v/@liuyaozhimali-tech%2Fdsh-markdown-editor?style=flat" alt="npm version" /></a>
 </p>
 
 ![富文本编辑与文档大纲](docs/screenshots/rich-outline.png)
@@ -20,6 +21,7 @@
 
 - **打开即写**：Markdown 文件默认进入富文本模式，顶部可切换 编辑+预览 / 编辑 / 预览 / 富文本。
 - **输入即排版**：连续输入 `# `、`- `、`1. `、`[] `、`**粗体**`、`` `代码` ``, ```` ```js ```` 等，自动变成对应 Markdown 结构。
+- **Mermaid 图表**：写一个 ```` ```mermaid ```` 代码块，富文本、编辑+预览和预览视图都会显示图表；SVG 不会写回 Markdown。
 - **文档大纲**：富文本书写时显示右侧悬浮大纲，标题逐级缩进；点击条目跳到对应章节，并高亮当前章节。
 - **顺手的列表**：列表内 Enter 创建同级项，待办自动带未勾选复选框；Tab / Shift+Tab 缩进与反缩进；行首 Backspace 只拆掉标记。
 - **文件树常驻**：Markdown 编辑器旁可直接显示工作区文件导航树，点其他文件原地打开，不必来回切“工作区文件”页。
@@ -36,6 +38,8 @@ git clone https://github.com/liuyaozhimali-tech/dsh-markdown-editor.git
 ```
 
 在 DSH 中打开 **设置 → 插件 → 添加插件**，选择克隆出来的目录；启用后即可使用。包名是 `@liuyaozhimali-tech/dsh-markdown-editor`，无需构建，仓库里已包含 `client.js`。
+
+npm 包：<https://www.npmjs.com/package/@liuyaozhimali-tech/dsh-markdown-editor>
 
 安装后，在右侧边栏打开 **工作区文件**（`+` → “工作区文件”，或运行 `workspace.files` 命令），点击任意 `.md` / `.markdown` 文件即可开始编辑。
 
@@ -59,6 +63,26 @@ git clone https://github.com/liuyaozhimali-tech/dsh-markdown-editor.git
 - **预览**：只读渲染结果。
 
 顶部切换视图后会自动聚焦编辑区。源码编辑区与富文本编辑区都没有外框，高度随内容增长；源码里自动补全待办行时，光标会停在原位置。
+
+### Mermaid 图表
+
+在 Markdown 中使用带 `mermaid` 语言标记的围栏代码块：
+
+````markdown
+```mermaid
+flowchart LR
+  写 Markdown --> 实时预览
+```
+````
+
+- **富文本**：代码块仍然可编辑，图表显示在它下方；修改源码后自动重绘。
+- **编辑+预览 / 预览**：只显示图表，不重复显示代码；左侧源码仍可编辑。
+- **宽幅甘特图**：保持可读宽度，在图表卡片内横向滚动查看完整时间线。
+- **浅色 / 深色主题**：跟随 DSH，主题切换后自动重绘。
+- **错误提示**：语法错误会在原位置提示，不影响继续编辑或保存。
+- **保存安全**：图表只是显示层，SVG 和布局节点不会进入 Markdown，保存结果仍然是原来的代码块。
+
+Mermaid 已随插件打包并懒加载，无需联网或额外安装。
 
 ### Markdown 快捷输入
 
@@ -133,29 +157,30 @@ Markdown 编辑器标题栏右侧有 DSH 内置的 **文件导航** 按钮（文
 | `src/client.jsx` | 编辑器、工具栏、大纲、文件导航、菜单、弹窗和交互状态 |
 | `src/shortcuts.js` | 源码与 contenteditable 的 Markdown 快捷输入规则 |
 | `src/markdown.js` | Markdown ↔ 富文本往返、净化与字符级 diff 回写 |
+| `src/mermaid.js` | Mermaid 懒加载、主题选择、串行渲染与 SVG 缓存 |
 | `src/styles.js` | 只使用 DSH 主题 token 的界面样式 |
-| `tests/` | 44 项自动化测试 |
+| `tests/` | 49 项自动化测试 |
 | `build.mjs` | 用 esbuild 生成 `client.js` |
 
 ```bash
 npm install
-npm test             # 44 项测试
+npm test             # 49 项测试
 node build.mjs       # 重新生成 client.js
 npm run screenshots  # 重新生成 README 截图
 ```
 
 - E2E 测试用 `playwright-core` 驱动本机 Chrome；需要指定浏览器时设置 `CHROME_PATH`。
 - 测试只依赖 `devDependencies` 中的 `jsdom`、`playwright-core`，不会打进 `client.js`。
-- `client.js` 是已构建并提交的浏览器 bundle；`react` / `react-dom` 由 DSH 共享模块表提供，其余浏览器依赖已打包。
+- `client.js` 是已构建并提交的浏览器 bundle；`react` / `react-dom` 由 DSH 共享模块表提供，其余浏览器依赖已打包。Mermaid 让构建产物约为 3.5 MB，但只在文档中存在图表时才初始化。
 
 ## 测试
 
-`npm test` 一次跑完 44 项测试：
+`npm test` 一次跑完 49 项测试：
 
 - `host.test.mjs`：读写/版本冲突、文件与文件夹的新建/重命名/移动/删除、路径越界与符号链接拒绝。
-- `markdown.test.mjs`：Markdown 渲染与保存、松散/普通任务列表、列表符号保留、零宽字符清理、diff 回写。
+- `markdown.test.mjs`：Markdown 渲染与保存、Mermaid 预览节点清理、松散/普通任务列表、列表符号保留、零宽字符清理、diff 回写。
 - `shortcuts.test.mjs`：源码和富文本快捷规则、列表缩进、行首退格、待办换行、行内格式。
-- `editor.e2e.test.mjs`：真实 Chromium 中加载打包后的 `client.js`，覆盖默认富文本、视图切换、自动聚焦、高度自适应、连续输入、保存、文件导航器和大纲跳转。
+- `editor.e2e.test.mjs`：真实 Chromium 中加载打包后的 `client.js`，覆盖默认富文本、视图切换、自动聚焦、高度自适应、连续输入、保存、文件导航器、大纲跳转，以及 Mermaid 渲染、错误恢复、保存隔离和宽幅甘特图横向滚动。
 
 测试覆盖包括：**列表内标题/待办转换、Enter 同级续项、复选框保存、普通/编号列表、Markdown 往返、松散任务列表、版本冲突、路径安全** 等此前修过的问题。
 
@@ -166,6 +191,8 @@ npm run screenshots  # 重新生成 README 截图
 - 源码编辑区是等宽纯文本 textarea，暂不做语法着色或行号。
 - 不支持在编辑器内新增或拖入图片；已有相对图片可以显示，保存时保留相对地址。
 - 原始 HTML 只保留经过安全过滤的常用排版标签；脚本、iframe 等会移除。
+- Mermaid 只识别带 `mermaid` 语言标记的围栏代码块；裸 Mermaid 文本、HTML 块或其他图表语法不会自动渲染。
+- Mermaid 图表是静态预览，不启用图内点击/跳转事件，也不提供导出图片按钮。
 - 输入规则面向常见行内和行首写法；代码块内不触发，粘贴不会套用输入规则。
 - 文件与文件夹管理一次只操作一个对象；不提供多选、撤销或回收站。
 - 新文件只创建 `.md` / `.markdown`（未写扩展名时自动补 `.md`）；符号链接不参与重命名、移动或删除。

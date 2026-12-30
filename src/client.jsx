@@ -17,6 +17,14 @@ import {
   applyMarkdownSourceListTab,
   applyMarkdownSourceTaskShortcut,
 } from './shortcuts.js'
+import {
+  currentMermaidTheme,
+  createMermaidPreview,
+  MERMAID_PREVIEW_ATTRIBUTE,
+  MERMAID_SPACER_ATTRIBUTE,
+  mermaidSourceOf,
+  renderMermaidSvg,
+} from './mermaid.js'
 
 const NS = 'workspaceMarkdownEditor'
 const SERVICE = 'workspaceMarkdownEditor'
@@ -27,6 +35,41 @@ const EMPTY_FORMAT = Object.freeze({
 })
 const OUTLINE_SELECTOR = 'h1,h2,h3,h4,h5,h6'
 const OUTLINE_STORAGE_KEY = 'dsh.workspaceMarkdownEditor.outline.v1'
+const mermaidPreviewMeta = new WeakMap()
+let mermaidRequestCounter = 0
+
+function isInsideMermaidPreview(node) {
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement ?? null
+  return (element?.closest?.(`[${MERMAID_PREVIEW_ATTRIBUTE}]`) ?? null) !== null
+}
+
+function mermaidCodeAfterPreview(preview) {
+  const pre = preview.previousElementSibling
+  if (pre === null || pre.tagName !== 'PRE') return null
+  return pre.querySelector(':scope > code')
+}
+
+function isEmptyMermaidSpacer(spacer) {
+  return spacer.textContent.replace(/\u200b/gu, '').trim() === ''
+    && spacer.querySelector('img,hr') === null
+}
+
+function cleanupMermaidSpacers(host) {
+  for (const spacer of [...host.querySelectorAll(`[${MERMAID_SPACER_ATTRIBUTE}]`)]) {
+    if (!isEmptyMermaidSpacer(spacer)) continue
+    const previous = spacer.previousElementSibling
+    if (previous?.matches(`[${MERMAID_PREVIEW_ATTRIBUTE}]`) === true && spacer === host.lastElementChild) continue
+    spacer.remove()
+  }
+}
+
+function ensureMermaidTrailingSpacer(host, preview) {
+  if (preview.nextElementSibling !== null) return
+  const spacer = document.createElement('p')
+  spacer.setAttribute(MERMAID_SPACER_ATTRIBUTE, '')
+  spacer.appendChild(document.createElement('br'))
+  preview.after(spacer)
+}
 
 function loadOutlinePreference() {
   try {
@@ -86,6 +129,9 @@ const ZH = {
   'editor.frontmatter': 'YAML 元数据',
   'editor.frontmatterHint': '元数据按原文编辑；下方正文使用可视化编辑器。',
   'editor.linkHint': '⌘/Ctrl + 点击打开链接',
+  'mermaid.loading': '正在渲染 Mermaid…',
+  'mermaid.error': 'Mermaid 图表渲染失败，请检查语法。',
+  'mermaid.label': 'Mermaid 图表',
   'toolbar.undo': '撤销',
   'toolbar.redo': '重做',
   'toolbar.paragraph': '正文',
@@ -243,6 +289,9 @@ const EN = {
   'editor.frontmatter': 'YAML metadata',
   'editor.frontmatterHint': 'Edit metadata as raw text; the body below uses the visual editor.',
   'editor.linkHint': '⌘/Ctrl + click to open link',
+  'mermaid.loading': 'Rendering Mermaid…',
+  'mermaid.error': 'Mermaid diagram failed to render. Check its syntax.',
+  'mermaid.label': 'Mermaid diagram',
   'toolbar.undo': 'Undo',
   'toolbar.redo': 'Redo',
   'toolbar.paragraph': 'Body text',
@@ -726,6 +775,7 @@ function createEditorComponent(rpc) {
     const [sourceText, setSourceText] = useState('')
     const [viewMode, setViewMode] = useState('rich')
     const [dirty, setDirty] = useState(false)
+    const [mermaidTheme, setMermaidTheme] = useState(currentMermaidTheme)
     const [format, setFormat] = useState(EMPTY_FORMAT)
     const [outlineOpen, setOutlineOpen] = useState(loadOutlinePreference)
     const [outlineItems, setOutlineItems] = useState([])
@@ -743,6 +793,7 @@ function createEditorComponent(rpc) {
     const rootRef = useRef(null)
     const toolbarRef = useRef(null)
     const surfaceRef = useRef(null)
+    const previewRef = useRef(null)
     const sourceRef = useRef(null)
     const sourceCaretRef = useRef(null)
     const focusAfterViewChangeRef = useRef(false)
@@ -1136,9 +1187,11 @@ function createEditorComponent(rpc) {
 
     const changedRichBodyText = useCallback((html) => {
       if (richBaselineRef.current === '') return richHtmlToMarkdown(html)
-      const base = richHtmlToMarkdown(richBaselineRef.current)
-      const next = richHtmlToMarkdown(html)
-      return rebaseMarkdownEdit(sourceText, base, next)
+      const trailingNewlines = sourceText.match(/\n*$/u)?.[0] ?? ''
+      const sourceBody = sourceText.slice(0, sourceText.length - trailingNewlines.length)
+      const base = richHtmlToMarkdown(richBaselineRef.current).replace(/\n+$/u, '')
+      const next = richHtmlToMarkdown(html).replace(/\n+$/u, '')
+      return `${rebaseMarkdownEdit(sourceBody, base, next)}${trailingNewlines}`
     }, [richHtmlToMarkdown, sourceText])
 
     const saveDocument = useCallback(async () => {
@@ -1294,6 +1347,136 @@ function createEditorComponent(rpc) {
         return ''
       }
     }, [doc, sourceText, viewMode])
+
+    const syncMermaidPreviews = useCallback(async (host, hideSource, isCancelled) => {
+      if (host === null) return
+      for (const preview of [...host.querySelectorAll(`[${MERMAID_PREVIEW_ATTRIBUTE}]`)]) {
+        if (mermaidSourceOf(mermaidCodeAfterPreview(preview)) === null) preview.remove()
+      }
+      if (!hideSource) cleanupMermaidSpacers(host)
+      for (const code of [...host.querySelectorAll('pre > code')]) {
+        if (isCancelled()) return
+        const source = mermaidSourceOf(code)
+        if (source === null) continue
+        const pre = code.parentElement
+        if (pre === null) continue
+        let preview = pre.nextElementSibling
+        if (preview === null || !preview.matches(`[${MERMAID_PREVIEW_ATTRIBUTE}]`)) {
+          preview = createMermaidPreview()
+          preview.textContent = translate('mermaid.loading')
+          preview.setAttribute('aria-busy', 'true')
+          pre.after(preview)
+        }
+        if (source === '') {
+          preview.remove()
+          pre.classList.remove('wm-mermaid-source-hidden')
+          if (!hideSource) cleanupMermaidSpacers(host)
+          continue
+        }
+        if (!hideSource) pre.classList.remove('wm-mermaid-source-hidden')
+        if (!hideSource) ensureMermaidTrailingSpacer(host, preview)
+        const key = `${mermaidTheme}\u0000${source}`
+        const previous = mermaidPreviewMeta.get(preview)
+        if (previous?.key === key && previous.phase === 'ready' && preview.querySelector(':scope > svg') !== null) {
+          preview.setAttribute('aria-label', translate('mermaid.label'))
+          continue
+        }
+        if (previous?.key === key && previous.phase === 'error' && preview.querySelector(':scope > .wm-mermaid-error') !== null) continue
+
+        const request = ++mermaidRequestCounter
+        mermaidPreviewMeta.set(preview, { key, phase: 'pending', request })
+        preview.setAttribute('aria-busy', 'true')
+        let svg
+        try {
+          svg = await renderMermaidSvg(source, mermaidTheme)
+        } catch {
+          if (isCancelled() || !preview.isConnected) continue
+          if (mermaidPreviewMeta.get(preview)?.request !== request) continue
+          if (mermaidSourceOf(mermaidCodeAfterPreview(preview)) !== source) continue
+          preview.dataset.wmMermaidState = 'error'
+          preview.removeAttribute('aria-busy')
+          preview.removeAttribute('role')
+          preview.removeAttribute('aria-label')
+          const failure = document.createElement('p')
+          failure.className = 'wm-mermaid-error'
+          failure.textContent = translate('mermaid.error')
+          preview.replaceChildren(failure)
+          pre.classList.remove('wm-mermaid-source-hidden')
+          mermaidPreviewMeta.set(preview, { key, phase: 'error', request })
+          continue
+        }
+        if (isCancelled() || !preview.isConnected) continue
+        if (mermaidPreviewMeta.get(preview)?.request !== request) continue
+        if (preview.previousElementSibling !== pre) continue
+        if (mermaidSourceOf(mermaidCodeAfterPreview(preview)) !== source) continue
+        preview.innerHTML = svg
+        preview.dataset.wmMermaidState = 'ready'
+        preview.removeAttribute('aria-busy')
+        preview.setAttribute('role', 'img')
+        preview.setAttribute('aria-label', translate('mermaid.label'))
+        if (hideSource) pre.classList.add('wm-mermaid-source-hidden')
+        mermaidPreviewMeta.set(preview, { key, phase: 'ready', request })
+      }
+    }, [mermaidTheme, translate])
+
+    useEffect(() => {
+      const update = () => setMermaidTheme(currentMermaidTheme())
+      update()
+      const root = document.documentElement
+      const body = document.body
+      if (root === null || body === null) return undefined
+      const bodyObserver = new MutationObserver(update)
+      bodyObserver.observe(body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+      const rootObserver = new MutationObserver(update)
+      rootObserver.observe(root, { attributes: true, attributeFilter: ['style', 'data-ds-theme-source'] })
+      const media = typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null
+      media?.addEventListener?.('change', update)
+      return () => {
+        bodyObserver.disconnect()
+        rootObserver.disconnect()
+        media?.removeEventListener?.('change', update)
+      }
+    }, [])
+
+    useEffect(() => {
+      if (doc === null || (viewMode !== 'preview' && viewMode !== 'split')) return undefined
+      const host = previewRef.current
+      if (host === null) return undefined
+      let cancelled = false
+      void syncMermaidPreviews(host, true, () => cancelled)
+      return () => { cancelled = true }
+    }, [doc?.loadId, mermaidTheme, previewHtml, syncMermaidPreviews, viewMode])
+
+    useEffect(() => {
+      if (doc === null || viewMode !== 'rich') return undefined
+      const surface = surfaceRef.current
+      if (surface === null) return undefined
+      let cancelled = false
+      let timer
+      const run = () => {
+        timer = undefined
+        if (cancelled || !surface.isConnected) return
+        void syncMermaidPreviews(surface, false, () => cancelled)
+      }
+      const schedule = (delay = 180) => {
+        if (cancelled) return
+        if (timer !== undefined) clearTimeout(timer)
+        timer = setTimeout(run, delay)
+      }
+      const observer = new MutationObserver(records => {
+        if (records.every(record => isInsideMermaidPreview(record.target))) return
+        schedule()
+      })
+      observer.observe(surface, { childList: true, subtree: true, characterData: true })
+      schedule(0)
+      return () => {
+        cancelled = true
+        if (timer !== undefined) clearTimeout(timer)
+        observer.disconnect()
+      }
+    }, [doc?.loadId, mermaidTheme, syncMermaidPreviews, viewMode])
 
     useLayoutEffect(() => {
       const caret = sourceCaretRef.current
@@ -1638,7 +1821,7 @@ function createEditorComponent(rpc) {
                     }} />
                 )}
                 {viewMode !== 'source' && (
-                  <div className="wm-editor wm-preview" role="document"
+                  <div ref={previewRef} className="wm-editor wm-preview" role="document"
                     aria-label={translate('view.previewLabel')}
                     data-placeholder={translate('view.previewEmpty')}
                     onClick={handleContentClick}
